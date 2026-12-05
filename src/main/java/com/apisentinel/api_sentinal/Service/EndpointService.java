@@ -5,6 +5,8 @@ import com.apisentinel.api_sentinal.Entity.Endpoint;
 import com.apisentinel.api_sentinal.Repository.EndpointRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -49,7 +51,7 @@ public class EndpointService {
 
         prev.setName(endpoint.getName());
         prev.setUrl(endpoint.getUrl());
-        prev.setActive(endpoint.isActive());
+
 
         return Optional.of(endpointRepository.save(prev));
     }
@@ -62,6 +64,28 @@ public class EndpointService {
         endpoint.setActive(true);
 
         return endpoint;
+    }
+    public List<Endpoint> getAllEndpoint(){
+        return endpointRepository.findAll();
+    }
+
+    public Optional<Endpoint> disableEndpoints(Long id){
+        Optional<Endpoint> endpoint = endpointRepository.findById(id);
+        if(endpoint.isEmpty()){
+            return Optional.empty();
+        }else{
+            endpoint.get().setActive(false);
+        }
+        return Optional.of(endpointRepository.save(endpoint.get()));
+    }
+    public Optional<Endpoint> enableEndpoints(Long id){
+        Optional<Endpoint> endpoint = endpointRepository.findById(id);
+        if(endpoint.isEmpty()){
+            return Optional.empty();
+        }else{
+            endpoint.get().setActive(true);
+        }
+        return Optional.of(endpointRepository.save(endpoint.get()));
     }
 }
 

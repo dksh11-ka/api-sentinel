@@ -3,11 +3,16 @@ package com.apisentinel.api_sentinal.Dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 public class EndpointRequestDto {
-    @NotBlank
+    @NotBlank(message = "Name cannot be blank")
     private String name;
     @NotBlank
+    @Pattern(
+            regexp = "https?://.+",
+            message = "URL must start with http:// or https://"
+    )
     private String url;
 
     public EndpointRequestDto() {

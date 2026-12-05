@@ -1,0 +1,143 @@
+
+package com.apisentinel.api_sentinal.Service;
+
+import com.apisentinel.api_sentinal.Dto.HealthCheckResultResponseDto;
+import com.apisentinel.api_sentinal.Entity.Endpoint;
+import com.apisentinel.api_sentinal.Entity.HealthCheckResults;
+import com.apisentinel.api_sentinal.Exception.ResourceNotFoundException;
+import com.apisentinel.api_sentinal.Repository.EndpointRepository;
+import com.apisentinel.api_sentinal.Repository.HealthCheckResultsRepository;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class HeathCheckResultsService {
+
+    private final EndpointRepository endpointRepository;
+    private final HealthCheckResultsRepository healthCheckResultsRepository;
+
+
+
+    public HeathCheckResultsService(
+            EndpointRepository endpointRepository,
+            HealthCheckResultsRepository healthCheckResultsRepository) {
+
+        this.endpointRepository = endpointRepository;
+        this.healthCheckResultsRepository = healthCheckResultsRepository;
+    }
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    private HttpRequest createRequest(String url) {
+        return HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(5))
+                .GET()
+                .build();
+    }
+
+    private HttpResponse<Void> sendRequest(HttpRequest httpRequest)
+            throws IOException, InterruptedException {
+
+        return httpClient.send(
+                httpRequest,
+                HttpResponse.BodyHandlers.discarding()
+        );
+    }
+
+
+    public HealthCheckResultResponseDto performHealthChecks(Long id) {
+
+        Endpoint endpoint = endpointRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Endpoint not found"));
+
+        HttpRequest httpRequest = createRequest(endpoint.getUrl());
+
+        long startTime = System.nanoTime();
+
+        Integer statusCode = null;
+        long responseTime;
+        boolean success = false;
+        String failureReason = null;
+
+        try {
+            HttpResponse<Void> httpResponse = sendRequest(httpRequest);
+
+            statusCode = httpResponse.statusCode();
+            success = statusCode >= 200 && statusCode <= 299;
+
+            if (!success) {
+                failureReason = "HTTP error: " + statusCode;
+            }
+
+        } catch (IOException e) {
+            failureReason = e.getMessage() != null
+                    ? e.getMessage()
+                    : "Unable to connect to endpoint";
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            failureReason = "Health check interrupted";
+        }
+
+        long endTime = System.nanoTime();
+        responseTime = (endTime - startTime) / 1_000_000;
+
+        HealthCheckResults result = new HealthCheckResults();
+
+        result.setStatusCode(statusCode);
+        result.setResponseTime(responseTime);
+        result.setSuccess(success);
+        result.setFailureReason(failureReason);
+        result.setEndpoint(endpoint);
+        result.setCheckedOn(LocalDateTime.now());
+
+         HealthCheckResults heath = healthCheckResultsRepository.save(result);
+         return mapHeathCheckResultEntityToDto(heath);
+    }
+    public List<HealthCheckResultResponseDto> findHistory(Long endpointId) {
+
+        if (endpointRepository.findById(endpointId).isEmpty()) {
+            throw new ResourceNotFoundException("Endpoint not found");
+        }
+
+        List<HealthCheckResults> list =
+                healthCheckResultsRepository.findByEndpoint_Id(endpointId);
+
+        List<HealthCheckResultResponseDto> listDto = new ArrayList<>();
+
+        for (int i = 0; i < list.size(); i++) {
+            listDto.add(mapHeathCheckResultEntityToDto(list.get(i)));
+        }
+
+        return listDto;
+    }
+    public HealthCheckResultResponseDto mapHeathCheckResultEntityToDto(HealthCheckResults healthCheckResults
+    ){
+        HealthCheckResultResponseDto healthCheckResultResponseDto = new HealthCheckResultResponseDto(
+                healthCheckResults.getId(),
+                healthCheckResults.getEndpoint().getId(),
+                healthCheckResults.getStatusCode(),
+                healthCheckResults.getResponseTime(),
+                healthCheckResults.getCheckedOn(),
+                healthCheckResults.isSuccess(),
+                healthCheckResults.getFailureReason());
+
+        return healthCheckResultResponseDto;
+    }
+
+}
