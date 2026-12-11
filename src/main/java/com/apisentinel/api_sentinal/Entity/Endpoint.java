@@ -11,6 +11,9 @@ public class Endpoint {
     private String name;
     private String url;
     private boolean isActive;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     public Endpoint() {
     }
@@ -52,6 +55,13 @@ public class Endpoint {
 
     public void setActive(boolean active) {
         isActive = active;
+    }
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
     }
 
 }

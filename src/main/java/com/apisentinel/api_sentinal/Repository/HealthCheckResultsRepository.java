@@ -7,6 +7,11 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface HealthCheckResultsRepository extends JpaRepository<HealthCheckResults,Long> {
+public interface HealthCheckResultsRepository
+        extends JpaRepository<HealthCheckResults, Long> {
+
     List<HealthCheckResults> findByEndpoint_Id(Long id);
+
+    List<HealthCheckResults> findByEndpoint_IdAndEndpoint_User_Email(
+            Long endpointId, String email);
 }

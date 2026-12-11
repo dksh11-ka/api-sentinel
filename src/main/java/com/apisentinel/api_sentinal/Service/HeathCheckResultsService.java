@@ -8,6 +8,7 @@ import com.apisentinel.api_sentinal.Exception.ResourceNotFoundException;
 import com.apisentinel.api_sentinal.Repository.EndpointRepository;
 import com.apisentinel.api_sentinal.Repository.HealthCheckResultsRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -62,7 +63,11 @@ public class HeathCheckResultsService {
 
     public HealthCheckResultResponseDto performHealthChecks(Long id) {
 
-        Endpoint endpoint = endpointRepository.findById(id)
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
+        Endpoint endpoint = endpointRepository.findByIdAndUser_Email(id, email)
                 .orElseThrow(() -> new ResourceNotFoundException("Endpoint not found"));
 
         HttpRequest httpRequest = createRequest(endpoint.getUrl());
@@ -111,12 +116,17 @@ public class HeathCheckResultsService {
     }
     public List<HealthCheckResultResponseDto> findHistory(Long endpointId) {
 
-        if (endpointRepository.findById(endpointId).isEmpty()) {
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
+        if (endpointRepository.findByIdAndUser_Email(endpointId, email).isEmpty()) {
             throw new ResourceNotFoundException("Endpoint not found");
         }
 
         List<HealthCheckResults> list =
-                healthCheckResultsRepository.findByEndpoint_Id(endpointId);
+                healthCheckResultsRepository
+                        .findByEndpoint_IdAndEndpoint_User_Email(endpointId, email);
 
         List<HealthCheckResultResponseDto> listDto = new ArrayList<>();
 
