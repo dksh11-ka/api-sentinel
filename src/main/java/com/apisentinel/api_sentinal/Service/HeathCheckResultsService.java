@@ -3,11 +3,11 @@ package com.apisentinel.api_sentinal.Service;
 
 import com.apisentinel.api_sentinal.Dto.HealthCheckResultResponseDto;
 import com.apisentinel.api_sentinal.Entity.Endpoint;
+import com.apisentinel.api_sentinal.Entity.EndpointStatus;
 import com.apisentinel.api_sentinal.Entity.HealthCheckResults;
 import com.apisentinel.api_sentinal.Exception.ResourceNotFoundException;
 import com.apisentinel.api_sentinal.Repository.EndpointRepository;
 import com.apisentinel.api_sentinal.Repository.HealthCheckResultsRepository;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -27,15 +27,15 @@ public class HeathCheckResultsService {
 
     private final EndpointRepository endpointRepository;
     private final HealthCheckResultsRepository healthCheckResultsRepository;
+    private final IncidentService incidentService;
 
 
-
-    public HeathCheckResultsService(
-            EndpointRepository endpointRepository,
-            HealthCheckResultsRepository healthCheckResultsRepository) {
-
+    public HeathCheckResultsService(EndpointRepository endpointRepository,
+                                    HealthCheckResultsRepository healthCheckResultsRepository,
+                                    IncidentService incidentService) {
         this.endpointRepository = endpointRepository;
         this.healthCheckResultsRepository = healthCheckResultsRepository;
+        this.incidentService = incidentService;
     }
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -70,49 +70,7 @@ public class HeathCheckResultsService {
         Endpoint endpoint = endpointRepository.findByIdAndUser_Email(id, email)
                 .orElseThrow(() -> new ResourceNotFoundException("Endpoint not found"));
 
-        HttpRequest httpRequest = createRequest(endpoint.getUrl());
-
-        long startTime = System.nanoTime();
-
-        Integer statusCode = null;
-        long responseTime;
-        boolean success = false;
-        String failureReason = null;
-
-        try {
-            HttpResponse<Void> httpResponse = sendRequest(httpRequest);
-
-            statusCode = httpResponse.statusCode();
-            success = statusCode >= 200 && statusCode <= 299;
-
-            if (!success) {
-                failureReason = "HTTP error: " + statusCode;
-            }
-
-        } catch (IOException e) {
-            failureReason = e.getMessage() != null
-                    ? e.getMessage()
-                    : "Unable to connect to endpoint";
-
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            failureReason = "Health check interrupted";
-        }
-
-        long endTime = System.nanoTime();
-        responseTime = (endTime - startTime) / 1_000_000;
-
-        HealthCheckResults result = new HealthCheckResults();
-
-        result.setStatusCode(statusCode);
-        result.setResponseTime(responseTime);
-        result.setSuccess(success);
-        result.setFailureReason(failureReason);
-        result.setEndpoint(endpoint);
-        result.setCheckedOn(LocalDateTime.now());
-
-         HealthCheckResults heath = healthCheckResultsRepository.save(result);
-         return mapHeathCheckResultEntityToDto(heath);
+        return executeHealthCheck(endpoint);
     }
     public List<HealthCheckResultResponseDto> findHistory(Long endpointId) {
 
@@ -148,6 +106,68 @@ public class HeathCheckResultsService {
                 healthCheckResults.getFailureReason());
 
         return healthCheckResultResponseDto;
+    }
+    private HealthCheckResultResponseDto executeHealthCheck(Endpoint endpoint) {
+
+        HttpRequest httpRequest = createRequest(endpoint.getUrl());
+
+        long startTime = System.nanoTime();
+
+        Integer statusCode = null;
+        long responseTime;
+        boolean success = false;
+        String failureReason = null;
+
+        try {
+            HttpResponse<Void> httpResponse = sendRequest(httpRequest);
+
+            statusCode = httpResponse.statusCode();
+            success = statusCode >= 200 && statusCode <= 299;
+            endpoint.setStatus(success? EndpointStatus.UP : EndpointStatus.DOWN);
+
+            if (!success) {
+                failureReason = "HTTP error: " + statusCode;
+            }
+
+
+        } catch (IOException e) {
+            endpoint.setStatus(EndpointStatus.DOWN);
+            failureReason = e.getMessage() != null
+                    ? e.getMessage()
+                    : "Unable to connect to endpoint";
+
+        } catch (InterruptedException e) {
+            endpoint.setStatus(EndpointStatus.DOWN);
+            Thread.currentThread().interrupt();
+            failureReason = "Health check interrupted";
+        }
+        if (!success) {
+            incidentService.createIncidentIfNotExist(endpoint, failureReason);
+        }else{
+            incidentService.resolveIncident(endpoint);
+        }
+
+        long endTime = System.nanoTime();
+        responseTime = (endTime - startTime) / 1_000_000;
+
+        HealthCheckResults result = new HealthCheckResults();
+
+        result.setStatusCode(statusCode);
+        result.setResponseTime(responseTime);
+        result.setSuccess(success);
+        result.setFailureReason(failureReason);
+        result.setEndpoint(endpoint);
+        result.setCheckedOn(LocalDateTime.now());
+
+
+        HealthCheckResults heath = healthCheckResultsRepository.save(result);
+
+        endpointRepository.save(endpoint);
+
+        return mapHeathCheckResultEntityToDto(heath);
+    }
+    public void performHealthCheckScheduler(Endpoint endpoint){
+        executeHealthCheck(endpoint);
     }
 
 }

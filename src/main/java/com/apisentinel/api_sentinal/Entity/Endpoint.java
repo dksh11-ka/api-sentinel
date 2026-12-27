@@ -10,6 +10,9 @@ public class Endpoint {
     private Long id;
     private String name;
     private String url;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private EndpointStatus status = EndpointStatus.UNKNOWN;
     private boolean isActive;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -64,4 +67,11 @@ public class Endpoint {
         this.user = user;
     }
 
+    public EndpointStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EndpointStatus status) {
+        this.status = status;
+    }
 }

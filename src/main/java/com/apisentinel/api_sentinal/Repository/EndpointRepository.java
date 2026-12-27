@@ -12,5 +12,6 @@ public interface EndpointRepository extends JpaRepository<Endpoint,Long> {
     Optional<Endpoint> findByIdAndUser_Email(Long id, String email);
 
     List<Endpoint> findAllByUser_Email(String email);
+    List<Endpoint> findAllByIsActiveTrue();
 
 }
