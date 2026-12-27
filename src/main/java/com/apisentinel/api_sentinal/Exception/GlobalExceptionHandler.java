@@ -29,4 +29,10 @@ public class GlobalExceptionHandler{
 
         return ResponseEntity.status(400).body(msg);
     }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> illegalArgumentException(
+            IllegalArgumentException e) {
+
+        return ResponseEntity.status(400).body(e.getMessage());
+    }
 }

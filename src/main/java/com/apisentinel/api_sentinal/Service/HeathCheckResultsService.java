@@ -1,12 +1,14 @@
 
 package com.apisentinel.api_sentinal.Service;
 
+import com.apisentinel.api_sentinal.Dto.HealthCheckAnalyticsResponseDto;
 import com.apisentinel.api_sentinal.Dto.HealthCheckResultResponseDto;
 import com.apisentinel.api_sentinal.Entity.Endpoint;
 import com.apisentinel.api_sentinal.Entity.EndpointStatus;
 import com.apisentinel.api_sentinal.Entity.HealthCheckResults;
 import com.apisentinel.api_sentinal.Exception.ResourceNotFoundException;
 import com.apisentinel.api_sentinal.Repository.EndpointRepository;
+import com.apisentinel.api_sentinal.Repository.HealthCheckAnalyticsProjection;
 import com.apisentinel.api_sentinal.Repository.HealthCheckResultsRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+
 
 @Service
 public class HeathCheckResultsService {
@@ -168,6 +170,52 @@ public class HeathCheckResultsService {
     }
     public void performHealthCheckScheduler(Endpoint endpoint){
         executeHealthCheck(endpoint);
+    }
+    public HealthCheckAnalyticsResponseDto getEndpointAnalytics(
+            Long endpointId, String period) {
+
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
+        Endpoint endpoint = endpointRepository
+                .findByIdAndUser_Email(endpointId, email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Endpoint not found"));
+
+        LocalDateTime startTime;
+
+        if ("24h".equals(period)) {
+            startTime = LocalDateTime.now().minusHours(24);
+        } else if ("7d".equals(period)) {
+            startTime = LocalDateTime.now().minusDays(7);
+        } else if ("30d".equals(period)) {
+            startTime = LocalDateTime.now().minusDays(30);
+        } else {
+            throw new IllegalArgumentException("Invalid analytics period");
+        }
+
+        HealthCheckAnalyticsProjection analytics =
+                healthCheckResultsRepository.getAnalytics(endpointId, startTime);
+
+        Long totalChecks = analytics.getTotalChecks();
+        Long successfulChecks = analytics.getSuccessfulChecks();
+        Long failedChecks = analytics.getFailedChecks();
+
+        Double uptimePercentage = totalChecks == 0
+                ? 0.0
+                : (successfulChecks * 100.0) / totalChecks;
+
+        Double averageResponseTime = analytics.getAverageResponseTime();
+
+        return new HealthCheckAnalyticsResponseDto(
+                endpointId,
+                totalChecks,
+                successfulChecks,
+                failedChecks,
+                uptimePercentage,
+                averageResponseTime
+        );
     }
 
 }

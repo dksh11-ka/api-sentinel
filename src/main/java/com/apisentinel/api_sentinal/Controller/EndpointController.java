@@ -3,7 +3,9 @@ package com.apisentinel.api_sentinal.Controller;
 
 import com.apisentinel.api_sentinal.Dto.EndpointRequestDto;
 import com.apisentinel.api_sentinal.Dto.EndpointResponseDto;
+import com.apisentinel.api_sentinal.Dto.HealthCheckAnalyticsResponseDto;
 import com.apisentinel.api_sentinal.Service.EndpointService;
+import com.apisentinel.api_sentinal.Service.HeathCheckResultsService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +18,11 @@ import java.util.Optional;
 public class EndpointController {
 
     private final EndpointService endpointService;
+    private final HeathCheckResultsService heathCheckResultsService;
 
-    public EndpointController(EndpointService endpointService) {
+    public EndpointController(EndpointService endpointService, HeathCheckResultsService heathCheckResultsService) {
         this.endpointService = endpointService;
+        this.heathCheckResultsService = heathCheckResultsService;
     }
 
     @PostMapping("/api/v1/endpoints")
@@ -107,5 +111,15 @@ public class EndpointController {
         }
 
         return ResponseEntity.ok(endpoint.get());
+    }
+    @GetMapping("/api/v1/endpoints/{id}/analytics")
+    public ResponseEntity<HealthCheckAnalyticsResponseDto> getEndpointAnalytics(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "24h") String period) {
+
+        HealthCheckAnalyticsResponseDto analytics =
+                heathCheckResultsService.getEndpointAnalytics(id, period);
+
+        return ResponseEntity.ok(analytics);
     }
 }
