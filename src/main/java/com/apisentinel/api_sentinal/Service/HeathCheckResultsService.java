@@ -32,6 +32,7 @@ public class HeathCheckResultsService {
     private final IncidentService incidentService;
 
 
+
     public HeathCheckResultsService(EndpointRepository endpointRepository,
                                     HealthCheckResultsRepository healthCheckResultsRepository,
                                     IncidentService incidentService) {
@@ -145,6 +146,7 @@ public class HeathCheckResultsService {
         }
         if (!success) {
             incidentService.createIncidentIfNotExist(endpoint, failureReason);
+
         }else{
             incidentService.resolveIncident(endpoint);
         }

@@ -2,6 +2,8 @@ package com.apisentinel.api_sentinal.Repository;
 
 import com.apisentinel.api_sentinal.Entity.Endpoint;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -13,5 +15,9 @@ public interface EndpointRepository extends JpaRepository<Endpoint,Long> {
 
     List<Endpoint> findAllByUser_Email(String email);
     List<Endpoint> findAllByIsActiveTrue();
+    @Query("SELECT e.user.email FROM Endpoint e WHERE e.id = :endpointId")
+    Optional<String> findOwnerEmailByEndpointId(
+            @Param("endpointId") Long endpointId
+    );
 
 }

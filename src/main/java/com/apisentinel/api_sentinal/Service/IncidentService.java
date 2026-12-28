@@ -1,28 +1,46 @@
+
 package com.apisentinel.api_sentinal.Service;
 
 import com.apisentinel.api_sentinal.Entity.Endpoint;
 import com.apisentinel.api_sentinal.Entity.Incident;
 import com.apisentinel.api_sentinal.Entity.IncidentStatus;
+import com.apisentinel.api_sentinal.Exception.ResourceNotFoundException;
+import com.apisentinel.api_sentinal.Repository.EndpointRepository;
 import com.apisentinel.api_sentinal.Repository.IncidentRepository;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
 public class IncidentService {
-    private final IncidentRepository incidentRepository;
 
-    public IncidentService( IncidentRepository incidentRepository) {
+    private final IncidentRepository incidentRepository;
+    private final EmailService emailService;
+    private final EndpointRepository endpointRepository;
+    private static final Logger logger =
+            LoggerFactory.getLogger(IncidentService.class);
+
+    public IncidentService(EmailService emailService,
+                           IncidentRepository incidentRepository,
+                           EndpointRepository endpointRepository) {
+        this.emailService = emailService;
         this.incidentRepository = incidentRepository;
+        this.endpointRepository = endpointRepository;
     }
 
-    public void createIncidentIfNotExist(Endpoint endpoint,String failureReason){
+    public void createIncidentIfNotExist(
+            Endpoint endpoint, String failureReason) {
 
-        Optional<Incident> incident = incidentRepository.findByEndpoint_IdAndStatus(endpoint.getId(),
-                IncidentStatus.OPEN);
+        Optional<Incident> incident =
+                incidentRepository.findByEndpoint_IdAndStatus(
+                        endpoint.getId(),
+                        IncidentStatus.OPEN
+                );
 
-        if(incident.isPresent()){
+        if (incident.isPresent()) {
             return;
         }
 
@@ -33,18 +51,59 @@ public class IncidentService {
         newIncident.setFailureReason(failureReason);
 
         incidentRepository.save(newIncident);
+        String ownerEmail = endpointRepository
+                .findOwnerEmailByEndpointId(endpoint.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Owner email not found"));
+
+        try {
+            emailService.sendMail(
+                    ownerEmail,
+                    "API Sentinel - Endpoint Down Alert",
+                    "Your endpoint " + endpoint.getName()
+                            + " is DOWN.\nReason: " + failureReason
+                            + "\nTime: " + newIncident.getStartedAt()
+            );
+            }catch (Exception e) {
+
+                logger.error("Failed to send downtime alert for endpoint ID: {}",
+                        endpoint.getId(), e);
+            }
     }
-    public void resolveIncident(Endpoint endpoint){
-        Optional<Incident> incident = incidentRepository.findByEndpoint_IdAndStatus(endpoint.getId(),
-                IncidentStatus.OPEN);
 
-        if(incident.isPresent()){
-            incident.get().setStatus(IncidentStatus.RESOLVED);
-            incident.get().setResolvedAt(LocalDateTime.now());
 
-            incidentRepository.save(incident.get());
+    public void resolveIncident(Endpoint endpoint) {
 
+        Optional<Incident> incident =
+                incidentRepository.findByEndpoint_IdAndStatus(
+                        endpoint.getId(),
+                        IncidentStatus.OPEN
+                );
+
+        if (incident.isPresent()) {
+
+            Incident existingIncident = incident.get();
+
+            existingIncident.setStatus(IncidentStatus.RESOLVED);
+
+            LocalDateTime resolvedTime = LocalDateTime.now();
+            existingIncident.setResolvedAt(resolvedTime);
+
+            incidentRepository.save(existingIncident);
+            String ownerEmail = endpointRepository
+                    .findOwnerEmailByEndpointId(endpoint.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Owner email not found"));
+            try {
+                emailService.sendMail(
+                        ownerEmail,
+                        "API Sentinel - Endpoint Recovery Alert",
+                        "Your endpoint " + endpoint.getName()
+                                + " is UP again."
+                                + "\nIncident resolved at: " + resolvedTime
+                );
+            } catch (Exception e) {
+                logger.error("Failed to send recovery alert for endpoint ID: {}",
+                        endpoint.getId(), e);
+            }
         }
     }
-
 }
