@@ -4,8 +4,10 @@ package com.apisentinel.api_sentinal.Controller;
 import com.apisentinel.api_sentinal.Dto.EndpointRequestDto;
 import com.apisentinel.api_sentinal.Dto.EndpointResponseDto;
 import com.apisentinel.api_sentinal.Dto.HealthCheckAnalyticsResponseDto;
+import com.apisentinel.api_sentinal.Dto.IncidentResponseDto;
 import com.apisentinel.api_sentinal.Service.EndpointService;
 import com.apisentinel.api_sentinal.Service.HeathCheckResultsService;
+import com.apisentinel.api_sentinal.Service.IncidentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,10 +21,14 @@ public class EndpointController {
 
     private final EndpointService endpointService;
     private final HeathCheckResultsService heathCheckResultsService;
+    private final IncidentService incidentService;
 
-    public EndpointController(EndpointService endpointService, HeathCheckResultsService heathCheckResultsService) {
+    public EndpointController(EndpointService endpointService,
+                              HeathCheckResultsService heathCheckResultsService,
+                              IncidentService incidentService) {
         this.endpointService = endpointService;
         this.heathCheckResultsService = heathCheckResultsService;
+        this.incidentService = incidentService;
     }
 
     @PostMapping("/api/v1/endpoints")
@@ -121,5 +127,11 @@ public class EndpointController {
                 heathCheckResultsService.getEndpointAnalytics(id, period);
 
         return ResponseEntity.ok(analytics);
+    }
+    @GetMapping("/api/v1/endpoints/{id}/incidents")
+    public ResponseEntity<List<IncidentResponseDto>> findAllIncidentByEndpoint(@PathVariable Long id){
+        List<IncidentResponseDto> list = incidentService.getIncidentsByEndpoint(id);
+
+        return ResponseEntity.ok(list);
     }
 }
