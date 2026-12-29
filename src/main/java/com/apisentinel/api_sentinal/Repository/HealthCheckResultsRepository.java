@@ -32,4 +32,6 @@ public interface HealthCheckResultsRepository
             @Param("endpointId") Long endpointId,
             @Param("startTime") LocalDateTime startTime
     );
+    Long countByEndpoint_User_Email(String email);
+    Long countByEndpoint_User_EmailAndSuccess(String email, boolean success);
 }

@@ -1,6 +1,7 @@
 package com.apisentinel.api_sentinal.Repository;
 
 import com.apisentinel.api_sentinal.Entity.Endpoint;
+import com.apisentinel.api_sentinal.Entity.EndpointStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,5 +20,9 @@ public interface EndpointRepository extends JpaRepository<Endpoint,Long> {
     Optional<String> findOwnerEmailByEndpointId(
             @Param("endpointId") Long endpointId
     );
+
+    Long countByUser_Email(String email);
+    Long countByUser_EmailAndStatus(String email, EndpointStatus status);
+    Long countByUser_EmailAndIsActive(String email,boolean isActive);
 
 }

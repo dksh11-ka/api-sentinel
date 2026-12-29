@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+
 @Repository
 public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
@@ -19,6 +20,9 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
     Optional<Incident> findByIdAndEndpoint_User_Email(Long id,String email);
 
     List<Incident> findAllByEndpoint_IdAndEndpoint_User_Email(Long endpointId,String email);
+
+    Long countByEndpoint_User_EmailAndStatus(
+            String email, IncidentStatus status);
 
 
 }
