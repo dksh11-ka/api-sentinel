@@ -14,9 +14,14 @@
     import java.util.ArrayList;
     import java.util.List;
     import java.util.concurrent.atomic.AtomicBoolean;
-
+    import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
     import org.slf4j.Logger;
     @Component
+    @ConditionalOnProperty(
+            name = "api.sentinel.scheduler.enabled",
+            havingValue = "true",
+            matchIfMissing = true
+    )
     public class HealthCheckScheduler {
 
         private static final Logger logger =
